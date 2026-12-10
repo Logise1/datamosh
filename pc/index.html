@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DATAMOSH · Versión PC</title>
+<meta name="description" content="Datamosh de dos vídeos en el navegador: el movimiento del vídeo 2 arrastra los píxeles del último frame del vídeo 1.">
+<link rel="icon" href="../assets/icon-192.png">
+<style>
+:root{--bg:#07070c;--glass:rgba(255,255,255,.045);--glass2:rgba(255,255,255,.08);--stroke:rgba(255,255,255,.09);--stroke-hi:rgba(255,255,255,.2);
+--text:#f2f2f7;--muted:#9a9ab3;--pink:#ff3b6b;--violet:#7b5cff;--accent:linear-gradient(135deg,#ff3b6b 0%,#b044e0 55%,#7b5cff 100%);--ease:cubic-bezier(.2,.8,.2,1)}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+body{background:var(--bg)}
+body::before{content:"";position:fixed;inset:-20%;z-index:-1;pointer-events:none;background:
+ radial-gradient(40% 35% at 15% 10%,rgba(255,59,107,.22),transparent 70%),
+ radial-gradient(45% 40% at 90% 20%,rgba(123,92,255,.22),transparent 70%),
+ radial-gradient(50% 40% at 50% 105%,rgba(0,200,255,.10),transparent 70%),var(--bg)}
+#app{max-width:1400px;margin:0 auto;padding:18px 24px 28px}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+h1{font-size:22px;margin:0;font-weight:800;letter-spacing:3px;display:flex;align-items:center;gap:10px}
+h1 .g{background:var(--accent);-webkit-background-clip:text;background-clip:text;color:transparent}
+h1 small{font-size:12px;letter-spacing:1.5px;color:var(--muted);font-weight:700;border:1px solid var(--stroke);padding:4px 9px;border-radius:99px}
+header a{color:var(--muted);text-decoration:none;font-size:14px;border:1px solid var(--stroke);padding:8px 14px;border-radius:12px;background:var(--glass)}
+header a:hover{color:#fff;border-color:var(--stroke-hi)}
+.grid{display:grid;grid-template-columns:300px 1fr;gap:20px;align-items:start}
+.side{display:flex;flex-direction:column;gap:14px}
+.drop{position:relative;border:2px dashed var(--stroke-hi);border-radius:18px;background:var(--glass);padding:14px;cursor:pointer;
+ transition:all .25s var(--ease);min-height:150px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;overflow:hidden}
+.drop:hover,.drop.over{border-color:var(--pink);background:rgba(255,59,107,.08)}
+.drop.ok{border-style:solid;border-color:rgba(91,212,138,.6)}
+.drop .n{font-size:12px;font-weight:800;letter-spacing:1.5px;color:var(--muted);margin-bottom:6px}
+.drop .t{font-size:14px;color:#c9c9dc;line-height:1.4}
+.drop .f{font-size:12px;color:#5bd48a;margin-top:6px;word-break:break-all}
+.drop video.th{width:100%;max-height:120px;border-radius:10px;margin-top:8px;background:#000;display:none;object-fit:contain}
+.drop.ok video.th{display:block}
+.drop input{display:none}
+.card{border:1px solid var(--stroke);border-radius:18px;background:var(--glass);padding:14px 16px}
+.ctl{display:flex;align-items:center;gap:12px;margin:6px 0 12px;font-size:14px}
+.ctl b{min-width:86px;font-weight:700}
+.ctl input[type=range]{flex:1;accent-color:var(--pink)}
+.ctl .v{min-width:38px;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+select{background:#14141f;color:var(--text);border:1px solid var(--stroke-hi);border-radius:10px;padding:7px 10px;font-size:14px;flex:1}
+.hint{font-size:12.5px;color:var(--muted);line-height:1.5;margin:4px 0 0}
+kbd{background:#1b1b28;border:1px solid var(--stroke-hi);border-radius:6px;padding:1px 6px;font-size:12px;color:#fff}
+.main{display:flex;flex-direction:column;gap:14px}
+#stage{position:relative;border-radius:22px;overflow:hidden;background:#000;border:1px solid var(--stroke);aspect-ratio:16/9;
+ box-shadow:0 18px 50px rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center}
+body.moshing #stage{border-color:rgba(255,59,107,.6);box-shadow:0 0 0 2px rgba(255,59,107,.35),0 18px 50px rgba(0,0,0,.55)}
+#out{width:100%;height:100%;object-fit:contain;display:block;image-rendering:pixelated}
+#msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;font-size:17px;line-height:1.6;color:#c9c9dc;pointer-events:none}
+#msg b{color:#fff}
+#chip{position:absolute;top:14px;left:14px;font-size:11px;font-weight:800;letter-spacing:1.2px;padding:6px 12px;border-radius:99px;
+ background:rgba(0,0,0,.55);color:#ddd;border:1px solid var(--stroke-hi);display:none}
+#chip.on{background:var(--accent);color:#fff;border-color:transparent}
+#rec{position:absolute;top:14px;right:14px;font-size:12px;font-weight:800;color:#fff;background:rgba(220,0,50,.9);padding:6px 12px;border-radius:99px;display:none}
+.bar{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+button{font:inherit;font-size:15px;font-weight:700;color:#fff;background:var(--glass2);border:1px solid var(--stroke-hi);border-radius:14px;padding:13px 22px;cursor:pointer;transition:all .2s var(--ease)}
+button:hover:not(:disabled){border-color:#fff;transform:translateY(-1px)}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.pri{background:var(--accent);border-color:transparent;box-shadow:0 8px 24px rgba(255,59,107,.35)}
+#prog{flex:1;min-width:160px;height:6px;border-radius:99px;background:var(--glass2);overflow:hidden}
+#prog i{display:block;height:100%;width:0;background:var(--accent)}
+#dl{display:none;color:#5bd48a;font-weight:700}
+@media (max-width:900px){.grid{grid-template-columns:1fr}}
+.hid{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none;left:0;top:0}
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>DATA<span class="g">MOSH</span> <small>VERSIÓN PC</small></h1>
+    <a href="../">← Versión móvil</a>
+  </header>
+  <div class="grid">
+    <aside class="side">
+      <label class="drop" id="d1">
+        <div class="n">VÍDEO 1</div>
+        <div class="t">Arrastra aquí o haz clic<br>Se reproduce normal hasta su último frame</div>
+        <div class="f"></div>
+        <video class="th" muted playsinline></video>
+        <input type="file" accept="video/*">
+      </label>
+      <label class="drop" id="d2">
+        <div class="n">VÍDEO 2</div>
+        <div class="t">Arrastra aquí o haz clic<br>Su movimiento arrastrará los píxeles del vídeo 1</div>
+        <div class="f"></div>
+        <video class="th" muted playsinline></video>
+        <input type="file" accept="video/*">
+      </label>
+      <div class="card">
+        <div class="ctl"><b>Intensidad</b><input id="inten" type="range" min="0" max="100" value="90"><span class="v" id="intenV">90</span></div>
+        <div class="ctl"><b>Bloque</b><select id="bs"><option value="8">8 px (fino)</option><option value="16" selected>16 px (clásico)</option><option value="32">32 px (bestia)</option></select></div>
+        <div class="ctl"><b>Auto-refresco</b><select id="auto"><option value="0" selected>Desactivado</option><option value="1">Cada 1 s</option><option value="2">Cada 2 s</option><option value="3">Cada 3 s</option><option value="5">Cada 5 s</option></select></div>
+        <p class="hint">Intensidad alta = el vídeo 1 se queda pegado más tiempo. Baja = la imagen real del vídeo 2 se va colando poco a poco.<br><kbd>Espacio</kbd> iniciar · <kbd>R</kbd> refrescar</p>
+      </div>
+    </aside>
+    <section class="main">
+      <div id="stage">
+        <canvas id="out" width="960" height="540"></canvas>
+        <div id="msg"><div>Carga <b>dos vídeos</b> a la izquierda y pulsa <b>▶ Iniciar</b>.<br>Cuando el vídeo 1 termine, el movimiento del vídeo 2 arrastrará su último frame.<br>Pulsa <b>↺ Refrescar</b> (o <kbd>R</kbd>) para ver el vídeo 2 de verdad.</div></div>
+        <div id="chip">VÍDEO 1</div>
+        <div id="rec">● GRABANDO</div>
+      </div>
+      <div class="bar">
+        <button class="pri" id="bStart" disabled>▶ Iniciar</button>
+        <button id="bRef" disabled>↺ Refrescar</button>
+        <button id="bExp" disabled>⬇ Exportar</button>
+        <div id="prog"><i></i></div>
+        <a id="dl" download="datamosh.webm">Descargar otra vez</a>
+      </div>
+    </section>
+  </div>
+</div>
+<video id="v1" class="hid" playsinline preload="auto"></video>
+<video id="v2" class="hid" playsinline preload="auto"></video>
+<script>
+(function(){
+"use strict";
+var $=function(id){return document.getElementById(id)};
+var out=$("out"), octx=out.getContext("2d",{willReadFrequently:true});
+var v1=$("v1"), v2=$("v2");
+var full=document.createElement("canvas"), fctx=full.getContext("2d",{willReadFrequently:true});
+var small=document.createElement("canvas"), sctx=small.getContext("2d",{willReadFrequently:true});
+var W=960,H=540,AW=480,AH=270,F=2;      // F = factor de reducción para el análisis
+var buf,buf2,b32,b2_32,curG,prevG,cur=null,mvx,mvy,bs=16,abs=8,bw,bh;
+var phase="idle";   // idle | v1 | mosh | done
+var hasPrev=false,lastT2=-1,lastRefresh=0,url1=null,url2=null;
+var recorder=null,chunks=[],actx=null,adest=null;
+
+window.__dm={get phase(){return phase}, refresh:function(){refresh()}};
+
+/* ---------- carga de vídeos ---------- */
+function setupDrop(id,vid){
+  var d=$(id), inp=d.querySelector("input"), th=d.querySelector("video.th");
+  function load(file){
+    if(!file||!/^video\//.test(file.type)&&!/\.(mp4|webm|mov|mkv|m4v|ogv)$/i.test(file.name)) return;
+    var u=URL.createObjectURL(file);
+    if(vid===v1){ if(url1)URL.revokeObjectURL(url1); url1=u; } else { if(url2)URL.revokeObjectURL(url2); url2=u; }
+    vid.src=u; vid.load(); th.src=u; th.currentTime=0.1;
+    d.classList.add("ok"); d.querySelector(".f").textContent=file.name;
+    vid.addEventListener("loadedmetadata",check,{once:true});
+  }
+  inp.addEventListener("change",function(){load(inp.files[0])});
+  d.addEventListener("dragover",function(e){e.preventDefault();d.classList.add("over")});
+  d.addEventListener("dragleave",function(){d.classList.remove("over")});
+  d.addEventListener("drop",function(e){e.preventDefault();d.classList.remove("over");load(e.dataTransfer.files[0])});
+}
+setupDrop("d1",v1); setupDrop("d2",v2);
+function ready(){return v1.readyState>=1&&v2.readyState>=1&&v1.videoWidth&&v2.videoWidth}
+function check(){ var r=ready(); $("bStart").disabled=!r; $("bExp").disabled=!r; if(r) setMsg('Listo. Pulsa <b>▶ Iniciar</b> (o <kbd>Espacio</kbd>).'); }
+function setMsg(t){ $("msg").style.display=t?"flex":"none"; if(t) $("msg").innerHTML="<div>"+t+"</div>"; }
+function setChip(t,on){ var c=$("chip"); c.style.display="block"; c.textContent=t; c.classList.toggle("on",!!on); document.body.classList.toggle("moshing",!!on); }
+
+/* ---------- tamaños ---------- */
+function initSize(){
+  var vw=v1.videoWidth, vh=v1.videoHeight;
+  W=Math.min(960,vw); W=Math.max(64,Math.round(W/32)*32);
+  H=Math.max(32,Math.round(W*vh/vw/32)*32);
+  AW=W/F; AH=H/F;
+  out.width=full.width=W; out.height=full.height=H; small.width=AW; small.height=AH;
+  $("stage").style.aspectRatio=W+"/"+H;
+  var n=W*H;
+  buf=new Uint8ClampedArray(n*4); buf2=new Uint8ClampedArray(n*4);
+  b32=new Uint32Array(buf.buffer); b2_32=new Uint32Array(buf2.buffer);
+  curG=new Uint8Array(AW*AH); prevG=new Uint8Array(AW*AH);
+  setBS(parseInt($("bs").value,10));
+}
+function setBS(b){ bs=b; abs=b/F; bw=Math.ceil(W/bs); bh=Math.ceil(H/bs); mvx=new Int16Array(bw*bh); mvy=new Int16Array(bw*bh); }
+
+/* dibujar vídeo con "cover" para que encaje en el lienzo del vídeo 1 */
+function drawCover(ctx,v,w,h){
+  var vw=v.videoWidth,vh=v.videoHeight,s=Math.max(w/vw,h/vh),dw=vw*s,dh=vh*s;
+  ctx.drawImage(v,(w-dw)/2,(h-dh)/2,dw,dh);
+}
+function grabFull(v){ drawCover(fctx,v,W,H); cur=fctx.getImageData(0,0,W,H).data; return cur; }
+function grabGray(v){
+  drawCover(sctx,v,AW,AH);
+  var d=sctx.getImageData(0,0,AW,AH).data, n=AW*AH;
+  var t=prevG; prevG=curG; curG=t;
+  for(var i=0,p=0;i<n;i++,p+=4) curG[i]=(d[p]*77+d[p+1]*151+d[p+2]*28)>>8;
+}
+
+/* ---------- estimación de movimiento: block matching (SAD) en gris reducido ---------- */
+function sad(bx,by,dx,dy,limit){
+  var x0=bx+dx,y0=by+dy,s=0,w=Math.min(abs,AW-bx),h=Math.min(abs,AH-by);
+  if(x0<0||y0<0||x0+w>AW||y0+h>AH) return 1e9;
+  for(var y=0;y<h;y++){
+    var a=(by+y)*AW+bx,b=(y0+y)*AW+x0;
+    for(var x=0;x<w;x++){var d=curG[a+x]-prevG[b+x]; s+=d<0?-d:d;}
+    if(s>limit) return s;
+  }
+  return s;
+}
+function estimate(){
+  var steps=[8,4,2,1], thr=abs*abs*2.5+10;
+  for(var j=0;j<bh;j++)for(var i=0;i<bw;i++){
+    var k=j*bw+i, bx=i*abs, by=j*abs;
+    var s0=sad(bx,by,0,0,1e9);
+    if(s0<thr){mvx[k]=0;mvy[k]=0;continue;}
+    var best=s0,cx=0,cy=0;
+    // probar también el vector del vecino (predicción) para movimientos grandes
+    var cand=[]; if(i>0) cand.push(k-1); if(j>0) cand.push(k-bw);
+    for(var c=0;c<cand.length;c++){var px=mvx[cand[c]]/F|0,py=mvy[cand[c]]/F|0; if(px||py){var s=sad(bx,by,px,py,best); if(s<best){best=s;cx=px;cy=py;}}}
+    for(var si=0;si<steps.length;si++){
+      var st=steps[si],nx=cx,ny=cy;
+      for(var oy=-1;oy<=1;oy++)for(var ox=-1;ox<=1;ox++){
+        if(!ox&&!oy) continue;
+        var s=sad(bx,by,cx+ox*st,cy+oy*st,best);
+        if(s<best){best=s;nx=cx+ox*st;ny=cy+oy*st;}
+      }
+      cx=nx;cy=ny;
+    }
+    if(best>s0-thr*0.3){cx=0;cy=0;}
+    mvx[k]=cx*F; mvy[k]=cy*F;   // vector en píxeles del lienzo
+  }
+}
+
+/* ---------- aplicar vectores al lienzo "moshed" (P-frame sin I-frame) ---------- */
+function applyMotion(inten){
+  b2_32.set(b32);
+  for(var j=0;j<bh;j++)for(var i=0;i<bw;i++){
+    var k=j*bw+i,dx=mvx[k],dy=mvy[k];
+    if(!dx&&!dy) continue;
+    var bx=i*bs,by=j*bs,w=Math.min(bs,W-bx),h=Math.min(bs,H-by);
+    var sx=bx+dx,sy=by+dy;
+    if(sx<0)sx=0; if(sy<0)sy=0; if(sx+w>W)sx=W-w; if(sy+h>H)sy=H-h;
+    for(var y=0;y<h;y++){var d=(by+y)*W+bx,s=(sy+y)*W+sx; for(var x=0;x<w;x++) b2_32[d+x]=b32[s+x];}
+  }
+  // residual: con intensidad baja la imagen real del vídeo 2 se va colando
+  var rk=Math.round((1-inten)*(1-inten)*0.10*256);
+  if(rk>0&&cur){
+    var n4=W*H*4;
+    for(var p=0;p<n4;p+=4){
+      buf2[p]+=((cur[p]-buf2[p])*rk)>>8; buf2[p+1]+=((cur[p+1]-buf2[p+1])*rk)>>8; buf2[p+2]+=((cur[p+2]-buf2[p+2])*rk)>>8;
+    }
+  }
+  var t=buf;buf=buf2;buf2=t; var t2=b32;b32=b2_32;b2_32=t2;
+}
+function render(){ octx.putImageData(new ImageData(buf,W,H),0,0); }
+
+/* ---------- control ---------- */
+function stopAll(){ v1.pause(); v2.pause(); }
+function start(){
+  if(!ready()) return;
+  stopAll(); initSize(); setMsg(""); ensureAudio();
+  phase="v1"; hasPrev=false; lastT2=-1;
+  v2.currentTime=0;
+  v1.currentTime=0;
+  setChip("VÍDEO 1",false);
+  $("bRef").disabled=false;
+  v1.play().catch(function(){});
+}
+function toMosh(){
+  if(phase!=="v1") return;
+  // el último frame del vídeo 1 se queda en el buffer
+  grabFull(v1); buf.set(cur); render();
+  phase="mosh"; hasPrev=false; lastT2=-1; lastRefresh=performance.now();
+  setChip("MOSH · SIN KEYFRAME",true);
+  v2.play().catch(function(){});
+}
+function refresh(){
+  if(phase!=="mosh"&&phase!=="done") return;
+  if(v2.readyState>=2){ grabFull(v2); buf.set(cur); render(); }
+  lastRefresh=performance.now();
+  var c=$("chip"); c.textContent="REFRESCADO (KEYFRAME)"; c.classList.remove("on");
+  setTimeout(function(){ if(phase==="mosh") setChip("MOSH · SIN KEYFRAME",true); },500);
+}
+v1.addEventListener("ended",toMosh);
+v2.addEventListener("ended",function(){ if(phase==="mosh"){ phase="done"; setChip("FIN",false); document.body.classList.remove("moshing"); stopRec(); } });
+
+function tick(){
+  requestAnimationFrame(tick);
+  if(phase==="v1"){
+    if(v1.readyState>=2){ grabFull(v1); buf.set(cur); render(); }
+    prog(v1.currentTime/(v1.duration+v2.duration));
+  } else if(phase==="mosh"){
+    if(v2.readyState<2) return;
+    var t=v2.currentTime;
+    if(t===lastT2) return;            // sin frame nuevo
+    lastT2=t;
+    grabGray(v2);
+    var inten=$("inten").value/100;
+    if(!hasPrev){ hasPrev=true; return; }   // primer frame del vídeo 2 = I-frame que tiramos
+    if(inten<1) grabFull(v2);
+    estimate(); applyMotion(inten); render();
+    var a=parseFloat($("auto").value);
+    if(a>0&&performance.now()-lastRefresh>a*1000) refresh();
+    prog((v1.duration+t)/(v1.duration+v2.duration));
+  }
+}
+requestAnimationFrame(tick);
+function prog(f){ $("prog").firstChild.style.width=(Math.max(0,Math.min(1,f))*100)+"%"; }
+
+/* ---------- audio (para oírlo y grabarlo) ---------- */
+function ensureAudio(){
+  if(actx) { if(actx.state==="suspended") actx.resume(); return; }
+  try{
+    actx=new (window.AudioContext||window.webkitAudioContext)();
+    adest=actx.createMediaStreamDestination();
+    [v1,v2].forEach(function(v){ var s=actx.createMediaElementSource(v); s.connect(actx.destination); s.connect(adest); });
+  }catch(e){ actx=null; }
+}
+
+/* ---------- exportar ---------- */
+function pickMime(){
+  var l=["video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"];
+  for(var i=0;i<l.length;i++) if(window.MediaRecorder&&MediaRecorder.isTypeSupported(l[i])) return l[i];
+  return "";
+}
+function exportVid(){
+  if(!ready()) return;
+  if(!window.MediaRecorder){ alert("Tu navegador no soporta grabar vídeo (MediaRecorder)."); return; }
+  start();
+  var vs=out.captureStream(30), tracks=vs.getVideoTracks().slice();
+  if(adest) tracks=tracks.concat(adest.stream.getAudioTracks());
+  var mime=pickMime();
+  chunks=[];
+  recorder=new MediaRecorder(new MediaStream(tracks),mime?{mimeType:mime,videoBitsPerSecond:8e6}:{});
+  recorder.ondataavailable=function(e){ if(e.data&&e.data.size) chunks.push(e.data); };
+  recorder.onstop=function(){
+    var blob=new Blob(chunks,{type:"video/webm"}), u=URL.createObjectURL(blob), a=$("dl");
+    a.href=u; a.style.display="inline"; a.click();
+    $("rec").style.display="none"; $("bExp").disabled=false;
+    window.__dm.lastExportSize=blob.size;
+  };
+  recorder.start(250);
+  $("rec").style.display="block"; $("bExp").disabled=true;
+}
+function stopRec(){ if(recorder&&recorder.state==="recording") recorder.stop(); }
+
+$("bStart").addEventListener("click",start);
+$("bRef").addEventListener("click",refresh);
+$("bExp").addEventListener("click",exportVid);
+$("inten").addEventListener("input",function(){ $("intenV").textContent=this.value; });
+$("bs").addEventListener("change",function(){ if(buf) setBS(parseInt(this.value,10)); });
+document.addEventListener("keydown",function(e){
+  if(e.target.tagName==="SELECT"||e.target.tagName==="INPUT"&&e.target.type!=="range") return;
+  if(e.key==="r"||e.key==="R"){ refresh(); e.preventDefault(); }
+  else if(e.code==="Space"){ if(!$("bStart").disabled) start(); e.preventDefault(); }
+});
+})();
+</script>
+</body>
+</html>

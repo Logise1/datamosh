@@ -54,3 +54,7 @@ Los navegadores solo permiten usar la cámara en páginas **seguras (HTTPS)** o 
 ## Licencia
 
 [MIT](LICENSE) © 2026 Ariel Capdevila (Logise1)
+
+## 🖥 Versión PC (`/pc/`)
+
+Carga **dos vídeos**: el vídeo 1 se reproduce normal y, cuando termina, el movimiento del vídeo 2 arrastra los píxeles del último frame del vídeo 1 (como si se borrara el I-frame del vídeo 2). **↺ Refrescar** (o la tecla `R`) muestra el frame real del vídeo 2. **⬇ Exportar** graba el resultado en WebM con el audio.
