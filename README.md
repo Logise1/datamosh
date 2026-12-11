@@ -58,3 +58,5 @@ Los navegadores solo permiten usar la cámara en páginas **seguras (HTTPS)** o 
 ## 🖥 Versión PC (`/pc/`)
 
 Carga **dos vídeos**: el vídeo 1 se reproduce normal y, cuando termina, el movimiento del vídeo 2 arrastra los píxeles del último frame del vídeo 1 (como si se borrara el I-frame del vídeo 2). **↺ Refrescar** (o la tecla `R`) muestra el frame real del vídeo 2. **⬇ Exportar** graba el resultado en WebM con el audio.
+
+Motor: datamosh de códec real con WebCodecs (H.264). El último frame del vídeo 1 entra como keyframe en el decodificador, se tira el keyframe del vídeo 2 y solo se le dan sus P-frames. Si el navegador no tiene WebCodecs H.264, usa una simulación WebGL (`?motor=webgl` para forzarla).

@@ -63,6 +63,7 @@ button.pri{background:var(--accent);border-color:transparent;box-shadow:0 8px 24
 #prog i{display:block;height:100%;width:0;background:var(--accent)}
 #dl{display:none;color:#5bd48a;font-weight:700}
 @media (max-width:900px){.grid{grid-template-columns:1fr}}
+body.wc .gl-only{display:none}body:not(.wc) .wc-only{display:none}
 .hid{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none;left:0;top:0}
 </style>
 </head>
@@ -89,11 +90,15 @@ button.pri{background:var(--accent);border-color:transparent;box-shadow:0 8px 24
         <input type="file" accept="video/*">
       </label>
       <div class="card">
-        <div class="ctl"><b>Color del vídeo 2</b><input id="kres" type="range" min="0" max="150" value="100"><span class="v" id="kresV">100</span></div>
-        <div class="ctl"><b>Intensidad</b><input id="inten" type="range" min="0" max="100" value="95"><span class="v" id="intenV">95</span></div>
-        <div class="ctl"><b>Bloque</b><select id="bs"><option value="s">Suave</option><option value="8" selected>8 px</option><option value="16">16 px</option><option value="32">32 px (bloques)</option></select></div>
+        <div class="ctl wc-only"><b>Calidad</b><input id="q" type="range" min="0" max="100" value="40"><span class="v" id="qV">40</span></div>
+        <div class="ctl gl-only"><b>Color del vídeo 2</b><input id="kres" type="range" min="0" max="150" value="100"><span class="v" id="kresV">100</span></div>
+        <div class="ctl gl-only"><b>Intensidad</b><input id="inten" type="range" min="0" max="100" value="95"><span class="v" id="intenV">95</span></div>
+        <div class="ctl gl-only"><b>Bloque</b><select id="bs"><option value="s">Suave</option><option value="8" selected>8 px</option><option value="16">16 px</option><option value="32">32 px (bloques)</option></select></div>
         <div class="ctl"><b>Auto-refresco</b><select id="auto"><option value="0" selected>Desactivado</option><option value="1">Cada 1 s</option><option value="2">Cada 2 s</option><option value="3">Cada 3 s</option><option value="5">Cada 5 s</option></select></div>
-        <p class="hint"><b>Color del vídeo 2</b>: cuánto color/bordes nuevos del vídeo 2 entran (como el residuo de un códec real). <b>Intensidad</b> baja = la imagen real del vídeo 2 se va colando poco a poco.<br><kbd>Espacio</kbd> iniciar · <kbd>R</kbd> refrescar</p>
+        <p class="hint wc-only"><b>Calidad</b> baja = bloques gordos tipo Xvid, el vídeo 2 aparece poco a poco; alta = mosh nítido en HD (se aplica al pulsar Iniciar).</p>
+        <p class="hint gl-only"><b>Color del vídeo 2</b>: cuánto color/bordes nuevos del vídeo 2 entran (como el residuo de un códec real). <b>Intensidad</b> baja = la imagen real del vídeo 2 se va colando poco a poco.</p>
+        <p class="hint"><kbd>Espacio</kbd> iniciar · <kbd>R</kbd> refrescar</p>
+        <p class="hint" id="engine" style="color:#5bd48a">Detectando motor…</p>
       </div>
     </aside>
     <section class="main">

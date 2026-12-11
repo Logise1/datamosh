@@ -14,7 +14,7 @@ var phase="idle", hasPrev=false, lastT2=-1, lastRefresh=0, url1=null, url2=null;
 var recorder=null, chunks=[], actx=null, adest=null;
 var gl=null, P={}, T={}, fbo=null, perf=[], perfE=[], perfG=[];
 
-window.__dm={get phase(){return phase}, refresh:function(){refresh()}, get size(){return [W,H]}, get perf(){return perf}, get perfE(){return perfE}, get perfG(){return perfG}};
+window.__dm={get phase(){return phase}, refresh:function(){refresh()}, get size(){return [W,H]}, get perf(){return perf}, get perfE(){return perfE}, get perfG(){return perfG}, get engine(){return WC?"webcodecs-h264":"webgl"}, get errors(){return wcErrors}};
 
 function setMsg(t){ $("msg").style.display=t?"flex":"none"; if(t) $("msg").innerHTML="<div>"+t+"</div>"; }
 function setChip(t,on){ var c=$("chip"); c.style.display="block"; c.textContent=t; c.classList.toggle("on",!!on); document.body.classList.toggle("moshing",!!on); }
@@ -175,12 +175,84 @@ function estimate(){
   gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,bw,bh,gl.RG,gl.FLOAT,mv);
 }
 
+
+/* ---------- MOTOR CÓDEC REAL (WebCodecs H.264) ----------
+   Truco del datamosh de verdad: el último frame del vídeo 1 se codifica como keyframe y
+   entra en el decodificador. Del vídeo 2 se TIRA su keyframe y solo se le dan los P-frames
+   (vectores de movimiento + residuo DCT reales), que se aplican sobre la imagen del vídeo 1. */
+var WC=false, enc=null, dec=null, decOK=false, lastDC=null, decNeedsKey=true, acts=[], wts=0, needKey=false, wcErrors=0;
+var AVC="avc1.42e028", HWA="prefer-software";
+function encCfg(){
+  var q=$("q").value/100, br=Math.round(150000*Math.pow(8000000/150000,q));
+  return {codec:AVC,width:W,height:H,bitrate:br,framerate:30,latencyMode:"realtime",avc:{format:"annexb"},hardwareAcceleration:HWA};
+}
+async function detectWC(){
+  if(!window.VideoEncoder||!window.VideoDecoder) return false;
+  var hw=["prefer-software","no-preference"];
+  for(var i=0;i<hw.length;i++){
+    try{
+      var c={codec:AVC,width:1280,height:720,bitrate:2e6,framerate:30,latencyMode:"realtime",avc:{format:"annexb"},hardwareAcceleration:hw[i]};
+      var a=await VideoEncoder.isConfigSupported(c), b=await VideoDecoder.isConfigSupported({codec:AVC,hardwareAcceleration:hw[i]});
+      if(a.supported&&b.supported){ HWA=hw[i]; return true; }
+    }catch(e){}
+  }
+  return false;
+}
+function closeCodec(){
+  try{ if(enc&&enc.state!=="closed") enc.close(); }catch(e){}
+  try{ if(dec&&dec.state!=="closed") dec.close(); }catch(e){}
+  enc=null; dec=null; decOK=false; acts=[];
+}
+function newDecoder(){
+  try{ if(dec&&dec.state!=="closed") dec.close(); }catch(e){}
+  decOK=false; decNeedsKey=true;
+  dec=new VideoDecoder({
+    output:function(f){
+      if(phase==="mosh"||phase==="done"){
+        gl.bindTexture(gl.TEXTURE_2D,T.mA);
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,f);
+        show();
+      }
+      f.close();
+    },
+    error:function(e){ wcErrors++; console.warn("decoder:",e&&e.message); needKey=true; setTimeout(newDecoder,0); }
+  });
+  if(lastDC){ try{ dec.configure(lastDC); decOK=true; }catch(e){} }
+}
+function setupCodec(){
+  closeCodec(); wts=0; needKey=false; lastDC=null;
+  newDecoder();
+  enc=new VideoEncoder({
+    output:function(chunk,meta){
+      var a=acts.shift()||{feed:false,key:false};
+      if(meta&&meta.decoderConfig&&dec&&!decOK){
+        var dc=Object.assign({},meta.decoderConfig,{hardwareAcceleration:HWA});
+        lastDC=dc; try{ dec.configure(dc); decOK=true; }catch(e){ console.warn(e); }
+      }
+      if(!a.feed||!decOK) return;
+      if(chunk.type==="key"&&!a.key) return;          // keyframe no pedido: se tira para no romper el mosh
+      if(decNeedsKey&&chunk.type!=="key") return;
+      if(chunk.type==="key") decNeedsKey=false;
+      try{ dec.decode(chunk); }catch(e){ console.warn(e); }
+    },
+    error:function(e){ wcErrors++; console.warn("encoder:",e&&e.message); }
+  });
+  enc.configure(encCfg());
+}
+function wcEncode(key,feed){
+  if(!enc||enc.state!=="configured") return;
+  var f=new VideoFrame(frameC,{timestamp:(wts++)*33333});
+  acts.push({feed:feed,key:key});
+  enc.encode(f,{keyFrame:key}); f.close();
+}
+
 /* ---------- control ---------- */
 function start(){
   if(!ready()) return;
   v1.pause(); v2.pause();
   if(!initSize()) return;
   setMsg(""); ensureAudio();
+  if(WC){ try{ setupCodec(); }catch(e){ console.warn(e); WC=false; setEngine(); } }
   phase="v1"; hasPrev=false; lastT2=-1;
   v2.currentTime=0; v1.currentTime=0;
   setChip("VÍDEO 1",false); $("bRef").disabled=false;
@@ -191,12 +263,17 @@ function toMosh(){
   grabFrame(v1); upload(T.cur); draw(P.copy,T.mA,{a:T.cur}); show();   // último frame del vídeo 1
   phase="mosh"; hasPrev=false; lastT2=-1; lastRefresh=performance.now();
   for(var i=0;i<mv.length;i++) mv[i]=0;
+  if(WC) wcEncode(true,true);            // keyframe del último frame del vídeo 1 -> decodificador
   setChip("MOSH · SIN KEYFRAME",true);
   v2.play().catch(function(){});
 }
 function refresh(){
   if(phase!=="mosh"&&phase!=="done") return;
-  if(v2.readyState>=2){ grabFrame(v2); upload(T.cur); draw(P.copy,T.mA,{a:T.cur}); show(); }
+  if(v2.readyState>=2){
+    grabFrame(v2);
+    if(WC&&phase==="mosh"){ hasPrev=true; wcEncode(true,true); }   // keyframe real del vídeo 2
+    else { upload(T.cur); draw(P.copy,T.mA,{a:T.cur}); show(); }
+  }
   lastRefresh=performance.now();
   var c=$("chip"); c.textContent="REFRESCADO (KEYFRAME)"; c.classList.remove("on");
   setTimeout(function(){ if(phase==="mosh") setChip("MOSH · SIN KEYFRAME",true); },500);
@@ -215,6 +292,18 @@ function tick(){
     if(t===lastT2) return;          // sin frame nuevo
     lastT2=t;
     var t0=performance.now();
+    if(WC){
+      if(enc&&enc.encodeQueueSize>2) return;   // PC lento: saltar frame
+      grabFrame(v2);
+      if(!hasPrev){ hasPrev=true; wcEncode(true,false); }   // keyframe del vídeo 2: se TIRA
+      else if(needKey){ needKey=false; wcEncode(true,true); }
+      else wcEncode(false,true);                             // P-frames -> sobre el vídeo 1
+      perf.push(performance.now()-t0); if(perf.length>300) perf.shift();
+      var a2=parseFloat($("auto").value);
+      if(a2>0&&performance.now()-lastRefresh>a2*1000) refresh();
+      setProg((v1.duration+t)/(v1.duration+v2.duration));
+      return;
+    }
     grabFrame(v2); var tG=performance.now(); grabGray(); perfG.push(performance.now()-tG); upload(T.cur);
     if(!hasPrev){ hasPrev=true; swapCP(); return; }    // primer frame del vídeo 2 = I-frame que tiramos
     var tE=performance.now(); estimate(); perfE.push(performance.now()-tE); if(perfE.length>300) perfE.shift();
@@ -273,6 +362,13 @@ $("bRef").addEventListener("click",refresh);
 $("bExp").addEventListener("click",exportVid);
 $("inten").addEventListener("input",function(){ $("intenV").textContent=this.value; });
 $("kres").addEventListener("input",function(){ $("kresV").textContent=this.value; });
+$("q").addEventListener("input",function(){ $("qV").textContent=this.value; });
+function setEngine(){
+  document.body.classList.toggle("wc",WC);
+  $("engine").textContent=WC?"Motor: códec H.264 real (WebCodecs) · sin keyframe de verdad":"Motor: simulación WebGL (tu navegador no tiene WebCodecs H.264)";
+}
+var forceGL=/[?&]motor=webgl/.test(location.search);
+(forceGL?Promise.resolve(false):detectWC()).then(function(ok){ WC=ok; setEngine(); });
 $("bs").addEventListener("change",function(){ setBS(this.value); });
 document.addEventListener("keydown",function(e){
   if(e.target.tagName==="SELECT"||(e.target.tagName==="INPUT"&&e.target.type!=="range")) return;
